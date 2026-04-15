@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Scraper - Buscador de Texto en Páginas Web</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 900px; margin: 0 auto; }
+        header { text-align: center; color: white; margin-bottom: 30px; }
+        header h1 { font-size: 2.5rem; margin-bottom: 10px; }
+        header p { opacity: 0.9; }
+        
+        .search-box {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+        .input-group { margin-bottom: 20px; }
+        .input-group label { display: block; margin-bottom: 8px; font-weight: 600; color: #333; }
+        .input-group input {
+            width: 100%; padding: 15px; border: 2px solid #e0e0e0;
+            border-radius: 10px; font-size: 16px; transition: border-color 0.3s;
+        }
+        .input-group input:focus { outline: none; border-color: #667eea; }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        button {
+            flex: 1; padding: 15px; border: none; border-radius: 10px;
+            font-size: 16px; font-weight: 600; cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .btn-search {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .btn-read {
+            background: #28a745;
+            color: white;
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+        }
+        button:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
+
+        .results, .reader-view { margin-top: 30px; display: none; }
+        .results.visible, .reader-view.visible { display: block; }
+        
+        .results-header, .reader-header {
+            background: white; padding: 20px; border-radius: 15px;
+            margin-bottom: 20px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+        .results-header h2, .reader-header h2 { color: #333; margin-bottom: 10px; }
+        
+        .match-count {
+            display: inline-block; background: #667eea; color: white;
+            padding: 5px 15px; border-radius: 20px; font-size: 14px;
+        }
+        .page-title { font-size: 14px; color: #666; margin-top: 10px; }
+        
+        .match-item {
+            background: white; padding: 20px; border-radius: 10px;
+            margin-bottom: 15px; box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+        .match-item mark { background: #fff3cd; padding: 2px 5px; border-radius: 3px; }
+        .match-text { font-size: 14px; color: #666; line-height: 1.6; word-break: break-word; }
+
+        .reader-content {
+            background: white; padding: 20px; border-radius: 15px;
+            max-height: 500px; overflow-y: auto;
+            white-space: pre-wrap; line-height: 1.8; color: #333;
+        }
+
+        .loading { display: none; text-align: center; padding: 30px; }
+        .loading.visible { display: block; }
+        .spinner {
+            width: 50px; height: 50px; border: 5px solid #f3f3f3;
+            border-top: 5px solid #667eea; border-radius: 50%;
+            animation: spin 1s linear infinite; margin: 0 auto 15px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        .error {
+            background: #f8d7da; color: #721c24; padding: 15px;
+            border-radius: 10px; margin-top: 20px; display: none;
+        }
+        .error.visible { display: block; }
+
+        .footer { text-align: center; color: white; margin-top: 40px; opacity: 0.7; }
+        
+        .reader-actions {
+            display: flex; gap: 10px; margin-bottom: 15px;
+        }
+        .reader-actions button {
+            padding: 10px 20px; font-size: 14px;
+        }
+        
+        @media (max-width: 600px) {
+            header h1 { font-size: 1.8rem; }
+            .search-box { padding: 20px; }
+            .btn-group { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔍 Web Scraper</h1>
+            <p>Busca cualquier texto en cualquier página web</p>
+        </header>
+
+        <div class="search-box">
+            <div class="input-group">
+                <label for="url">URL de la página web:</label>
+                <input type="text" id="url" placeholder="https://elpais.com, https://20minutos.es, ...">
+            </div>
+            <div class="input-group">
+                <label for="query">Texto a buscar:</label>
+                <input type="text" id="query" placeholder="Escribe el texto que deseas buscar">
+            </div>
+
+            <div class="btn-group">
+                <button id="searchBtn" class="btn-search" onclick="search()">🔍 Buscar</button>
+                <button id="readBtn" class="btn-read" onclick="readWithoutAds()">📖 Leer sin publicidad</button>
+            </div>
+        </div>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p id="loadingText">Procesando...</p>
+        </div>
+
+        <div class="error" id="error"></div>
+
+        <div class="results" id="results">
+            <div class="results-header">
+                <h2>Resultados de la búsqueda</h2>
+                <span class="match-count" id="matchCount">0 coincidencias</span>
+                <div class="page-title" id="pageTitle"></div>
+            </div>
+            <div id="resultsList"></div>
+        </div>
+
+        <div class="reader-view" id="readerView">
+            <div class="reader-header">
+                <h2>📖 Vista de lectura</h2>
+                <div class="page-title" id="readerTitle"></div>
+            </div>
+            <div class="reader-actions">
+                <button class="btn-search" onclick="copyText()">📋 Copiar texto</button>
+                <button class="btn-read" onclick="readWithoutAds()">🔄 Actualizar</button>
+            </div>
+            <div class="reader-content" id="readerContent"></div>
+        </div>
+
+        <div class="footer">
+            <p>Web Scraper - Herramienta de búsqueda en páginas web</p>
+        </div>
+    </div>
+
+    <script>
+        let currentText = '';
+
+        async function search() {
+            const url = document.getElementById('url').value.trim();
+            const query = document.getElementById('query').value.trim();
+            const searchBtn = document.getElementById('searchBtn');
+            const readBtn = document.getElementById('readBtn');
+            const loading = document.getElementById('loading');
+            const loadingText = document.getElementById('loadingText');
+            const error = document.getElementById('error');
+            const results = document.getElementById('results');
+            const resultsList = document.getElementById('resultsList');
+            const matchCount = document.getElementById('matchCount');
+            const pageTitle = document.getElementById('pageTitle');
+            const readerView = document.getElementById('readerView');
+
+            error.classList.remove('visible');
+            results.classList.remove('visible');
+            readerView.classList.remove('visible');
+            resultsList.innerHTML = '';
+            pageTitle.textContent = '';
+
+            if (!url) { showError('Por favor ingresa una URL'); return; }
+            if (!query) { showError('Por favor ingresa un texto a buscar'); return; }
+
+            searchBtn.disabled = true;
+            readBtn.disabled = true;
+            loadingText.textContent = 'Buscando en la página...';
+            loading.classList.add('visible');
+
+            try {
+                const response = await fetch('/api/scrape', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url, query, remove_ads: true })
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || 'Error en la búsqueda');
+
+                matchCount.textContent = `${data.matches_count} coincidencias`;
+                if (data.page_title) pageTitle.textContent = `📄 ${data.page_title}`;
+
+                if (data.matches_count === 0) {
+                    resultsList.innerHTML = '<p style="text-align:center;padding:20px;color:#666;">No se encontraron coincidencias</p>';
+                } else {
+                    data.matches.forEach(match => {
+                        const item = document.createElement('div');
+                        item.className = 'match-item';
+                        item.innerHTML = `<p class="match-text">${escapeHtml(match.context)}</p>`;
+                        resultsList.appendChild(item);
+                    });
+                }
+                results.classList.add('visible');
+
+            } catch (err) { showError(err.message); }
+            finally {
+                searchBtn.disabled = false;
+                readBtn.disabled = false;
+                loading.classList.remove('visible');
+            }
+        }
+
+        async function readWithoutAds() {
+            const url = document.getElementById('url').value.trim();
+            const searchBtn = document.getElementById('searchBtn');
+            const readBtn = document.getElementById('readBtn');
+            const loading = document.getElementById('loading');
+            const loadingText = document.getElementById('loadingText');
+            const error = document.getElementById('error');
+            const results = document.getElementById('results');
+            const readerView = document.getElementById('readerView');
+            const readerTitle = document.getElementById('readerTitle');
+            const readerContent = document.getElementById('readerContent');
+
+            error.classList.remove('visible');
+            results.classList.remove('visible');
+            readerView.classList.remove('visible');
+
+            if (!url) { showError('Por favor ingresa una URL'); return; }
+
+            searchBtn.disabled = true;
+            readBtn.disabled = true;
+            loadingText.textContent = 'Limpiando página de publicidad...';
+            loading.classList.add('visible');
+
+            try {
+                const response = await fetch('/api/clean-page', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url, remove_ads: true })
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || 'Error al cargar la página');
+
+                currentText = data.text_preview;
+                readerContent.textContent = data.text_preview || 'No se pudo extraer contenido';
+                if (data.page_title) readerTitle.textContent = `📄 ${data.page_title}`;
+                readerView.classList.add('visible');
+
+            } catch (err) { showError(err.message); }
+            finally {
+                searchBtn.disabled = false;
+                readBtn.disabled = false;
+                loading.classList.remove('visible');
+            }
+        }
+
+        function copyText() {
+            if (currentText) {
+                navigator.clipboard.writeText(currentText);
+                alert('Texto copiado al portapapeles');
+            }
+        }
+
+        function showError(message) {
+            const error = document.getElementById('error');
+            error.textContent = message;
+            error.classList.add('visible');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML.replace(/\[([^\]]+)\]/g, '<mark>$1</mark>');
+        }
+
+        document.getElementById('url').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') document.getElementById('query').focus();
+        });
+        document.getElementById('query').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') search();
+        });
+    </script>
+</body>
+</html>
